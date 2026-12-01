@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Renk Savaşı</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f5f9;--fg:#1b1d2a;--card:#fff;--empty:#e3e6ef;--p0:#2f7cf6;--p1:#ef4b5f;--p2:#1fb36b;--p3:#f2a30f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12131a;--fg:#eceef6;--card:#1d1f2b;--empty:#2a2d3d}}
+:root[data-theme="dark"]{--bg:#12131a;--fg:#eceef6;--card:#1d1f2b;--empty:#2a2d3d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:12px;user-select:none;touch-action:manipulation}
+h1{margin:4px 0;font-size:22px}
+#bar{display:flex;gap:8px;width:100%;max-width:420px;margin:8px 0}
+.sc{flex:1;border-radius:10px;padding:6px 4px;text-align:center;color:#fff;font-weight:700;font-size:14px}
+.sc small{display:block;font-weight:500;opacity:.9;font-size:11px}
+#time{font-size:28px;font-weight:800;margin:4px 0}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;width:100%;max-width:420px;aspect-ratio:1}
+.c{border-radius:8px;background:var(--empty);border:0;padding:0;transition:background .15s,transform .1s,opacity .15s}
+.c.can{outline:2px dashed var(--fg);outline-offset:-3px;opacity:.85}
+.c.lock{opacity:.55}
+.c:active{transform:scale(.88)}
+#ov{position:fixed;inset:0;background:rgba(10,10,20,.7);display:flex;align-items:center;justify-content:center;padding:20px}
+#box{background:var(--card);border-radius:16px;padding:22px;max-width:340px;text-align:center}
+#box p{margin:8px 0;line-height:1.45}
+button.go{background:var(--p0);color:#fff;border:0;border-radius:12px;padding:12px 28px;font-size:17px;font-weight:700;margin-top:10px}
+.hint{font-size:12px;opacity:.7;margin-top:10px;max-width:420px;text-align:center}
+#box .go{display:block;width:100%}
+button.alt{background:var(--empty);color:var(--fg)}
+.seg{display:flex;gap:6px;margin-top:6px}
+.seg button{flex:1;border:0;border-radius:10px;padding:10px;background:var(--empty);color:var(--fg);font-weight:600;font-size:15px}
+.seg button.on{background:var(--p0);color:#fff}
+#mb{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;border:0;border-radius:10px;background:var(--card);color:var(--fg);font-size:20px;padding:6px 12px}
+</style>
+</head>
+<body>
+<h1>Renk Savaşı</h1>
+<button id="mb" onclick="menu()">☰</button>
+<div id="time">60</div>
+<div id="bar"></div>
+<div id="grid"></div>
+<div class="hint">Kendi karelerinin yanındaki karelere dokun ve ele geçir. Yeni alınan kare 1 saniye kilitli kalır.</div>
+<div class="hint">Yapımcı: Şerif Çadırlı</div>
+<div id="ov"><div id="box"></div></div>
+<script>
+const N=8,T=60,LOCK=900,names=["Sen","Kırmızı","Yeşil","Sarı"];
+const col=i=>getComputedStyle(document.documentElement).getPropertyValue("--p"+i);
+let owner,lock,end,running=false,cells=[],bots=[],diff=1;const DIFF=[800,560,380];
+const grid=document.getElementById("grid"),bar=document.getElementById("bar"),ov=document.getElementById("ov"),box=document.getElementById("box");
+for(let i=0;i<N*N;i++){const b=document.createElement("button");b.className="c";b.addEventListener("pointerdown",e=>{e.preventDefault();tap(i)});grid.appendChild(b);cells.push(b)}
+for(let p=0;p<4;p++){const d=document.createElement("div");d.className="sc";d.style.background="var(--p"+p+")";d.id="s"+p;bar.appendChild(d)}
+const nb=i=>{const x=i%N,y=(i/N)|0,r=[];if(x>0)r.push(i-1);if(x<N-1)r.push(i+1);if(y>0)r.push(i-N);if(y<N-1)r.push(i+N);return r};
+const can=(i,p)=>owner[i]!==p&&Date.now()>=lock[i]&&nb(i).some(j=>owner[j]===p);
+function take(i,p){owner[i]=p;lock[i]=Date.now()+LOCK}
+function tap(i){if(running&&can(i,0)){take(i,0);draw()}}
+function scores(){const s=[0,0,0,0];owner.forEach(o=>{if(o>=0)s[o]++});return s}
+function draw(){const now=Date.now();
+cells.forEach((c,i)=>{const o=owner[i];c.style.background=o>=0?"var(--p"+o+")":"";c.classList.toggle("can",running&&can(i,0));c.classList.toggle("lock",now<lock[i])});
+const s=scores();s.forEach((v,p)=>document.getElementById("s"+p).innerHTML=v+"<small>"+names[p]+"</small>")}
+function botMove(p){if(!running)return;const opts=[];for(let i=0;i<N*N;i++)if(can(i,p))opts.push(i);
+if(opts.length){const foes=opts.filter(i=>owner[i]>=0);const pool=foes.length&&Math.random()<.6?foes:opts;take(pool[(Math.random()*pool.length)|0],p);draw()}}
+function start(){owner=Array(N*N).fill(-1);lock=Array(N*N).fill(0);
+[0,N-1,N*(N-1),N*N-1].forEach((c,p)=>owner[c]=p);
+end=Date.now()+T*1000;running=true;ov.style.display="none";draw();
+bots.forEach(clearInterval);bots=[1,2,3].map((p,k)=>setInterval(()=>botMove(p),DIFF[diff]+k*90));
+const t=setInterval(()=>{if(!running){clearInterval(t);return}const left=Math.max(0,Math.ceil((end-Date.now())/1000));document.getElementById("time").textContent=left;draw();if(left<=0){clearInterval(t);finish()}},150)}
+function finish(){running=false;bots.forEach(clearInterval);draw();
+const s=scores(),m=Math.max(...s),w=s.map((v,i)=>v===m?i:-1).filter(i=>i>=0);
+const msg=w.length>1?"Berabere!":(w[0]===0?"Kazandın! 🎉":names[w[0]]+" kazandı");
+box.innerHTML="<h2>"+msg+"</h2>"+s.map((v,p)=>"<p style='color:var(--p"+p+");font-weight:700'>"+names[p]+": "+v+" kare</p>").join("")+"<button class='go'>Tekrar oyna</button><button class='go alt'>Ana menü</button>";
+ov.style.display="flex";const bs=box.querySelectorAll("button");bs[0].onclick=start;bs[1].onclick=menu}
+function menu(){running=false;bots.forEach(clearInterval);ov.style.display="flex";
+box.innerHTML="<h2>🎨 Renk Savaşı</h2><p style='margin:0 0 8px;opacity:.7;font-size:13px'>Yapımcı: Şerif Çadırlı</p><button class='go' id='m1'>▶ Oyna</button><button class='go alt' id='m2'>🌐 Online (yakında)</button><button class='go alt' id='m3'>❓ Nasıl oynanır</button><p>Bot zorluğu</p><div class='seg'>"+["Kolay","Orta","Zor"].map((n,i)=>"<button data-d='"+i+"'"+(i===diff?" class='on'":"")+">"+n+"</button>").join("")+"</div>";
+document.getElementById("m1").onclick=start;
+document.getElementById("m2").onclick=e=>{e.target.textContent="🌐 Çok yakında!"};
+document.getElementById("m3").onclick=help;
+box.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{diff=+b.dataset.d;box.querySelectorAll(".seg button").forEach(x=>x.classList.toggle("on",x===b))})}
+function help(){box.innerHTML="<h2>Nasıl oynanır</h2><p>60 saniye içinde en çok kareyi ele geçiren kazanır.</p><p>Köşeden başlarsın. Sadece kendi karelerine komşu kareleri alabilirsin. Rakip karelerini de çalabilirsin.</p><p>Yeni alınan kare 1 saniye kilitli kalır.</p><button class='go'>Geri</button>";box.querySelector("button").onclick=menu}
+menu();
+
+owner=Array(N*N).fill(-1);lock=Array(N*N).fill(0);draw();
+</script>
+</body>
+</html>
